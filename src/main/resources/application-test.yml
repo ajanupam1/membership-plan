@@ -1,0 +1,48 @@
+# Test profile — H2 in-memory, no Docker / no real Kafka broker required.
+# Fast unit and integration tests. Kafka tests that need a broker use the
+# spring-kafka-test embedded broker (@EmbeddedKafka), not this config.
+spring:
+  datasource:
+    # PostgreSQL compatibility mode so JSON columns and most SQL behave closely.
+    url: jdbc:h2:mem:membership;DB_CLOSE_DELAY=-1;MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE
+    username: sa
+    password: ""
+    driver-class-name: org.h2.Driver
+
+  jpa:
+    hibernate:
+      ddl-auto: create-drop
+    properties:
+      hibernate:
+        format_sql: true
+    open-in-view: false
+    # The Postgres partial-index init script is NOT run on H2 (see sql.init.mode).
+    defer-datasource-initialization: true
+
+  sql:
+    init:
+      # H2 cannot express the partial unique index; skip the Postgres init script.
+      # The double-subscribe correctness guarantee is a Postgres-only feature
+      # (see SubscriptionService) — on H2 the application-level check + Idempotency-Key
+      # path is exercised instead.
+      mode: never
+
+  # Kafka beans still exist (KafkaTemplate is wired into OrderProducer), but the listener
+  # does not start and no admin topic creation is attempted — so the context loads with no
+  # broker. Tests that exercise order processing call OrderProcessingService directly;
+  # tests that need a real broker use @EmbeddedKafka.
+  kafka:
+    bootstrap-servers: localhost:9092
+    listener:
+      auto-startup: false
+    admin:
+      auto-create: false
+
+app:
+  kafka:
+    orders-topic: membership.orders
+    orders-partitions: 3
+
+springdoc:
+  swagger-ui:
+    path: /swagger-ui.html

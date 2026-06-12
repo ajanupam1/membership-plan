@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<!--
+  Self-contained Swagger UI for the Membership Program API.
+
+  Open this file directly in a browser (double-click) — no server, no build, no app needed.
+  The OpenAPI spec is embedded inline below, so there is no cross-origin fetch.
+
+  This spec is a SNAPSHOT generated from the live app (SpringDoc). The live, always-current
+  UI is served at http://localhost:8080/swagger-ui.html when the app is running.
+
+  To regenerate this snapshot after API changes:
+    1) ./mvnw spring-boot:run
+    2) curl -s http://localhost:8080/v3/api-docs   (copy the JSON)
+    3) replace the object assigned to `const spec = {...}` below
+-->
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Membership Program API — Swagger UI</title>
+  <link rel="stylesheet" href="https://unpkg.com/swagger-ui-dist@5/swagger-ui.css" />
+  <style>
+    body { margin: 0; background: #fafafa; }
+    .topnote {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      font-size: 13px; color: #3b4151; background: #fff3cd; border-bottom: 1px solid #ffe69c;
+      padding: 8px 16px;
+    }
+    .topnote code { background: rgba(0,0,0,.06); padding: 1px 4px; border-radius: 3px; }
+  </style>
+</head>
+<body>
+  <div class="topnote">
+    Static snapshot generated from the live app. The always-current UI is at
+    <code>http://localhost:8080/swagger-ui.html</code> while the app is running.
+  </div>
+  <div id="swagger-ui"></div>
+  <script src="https://unpkg.com/swagger-ui-dist@5/swagger-ui-bundle.js" crossorigin></script>
+  <script>
+    const spec = {"openapi":"3.0.1","info":{"title":"Membership Program API","description":"Tiered membership program: plans, tiers, subscriptions, and event-driven tier evaluation. PROD: would sit behind an API gateway handling auth/authz.","version":"v1"},"servers":[{"url":"http://localhost:8080","description":"Generated server url"}],"tags":[{"name":"Internal (demo)","description":"Submit fake order events to drive tier evaluation"},{"name":"Subscriptions","description":"Subscribe, change plan, cancel"},{"name":"Tiers","description":"Status tiers and their resolved benefits"},{"name":"Users","description":"Create and inspect users"},{"name":"Plans","description":"Billing plans"},{"name":"Membership","description":"A user's current plan, tier, and effective benefits"}],"paths":{"/api/users":{"post":{"tags":["Users"],"summary":"Create a user","description":"Body: phone, cohort. Returns the new user id.","operationId":"create","requestBody":{"content":{"application/json":{"schema":{"$ref":"#/components/schemas/CreateUserRequest"}}},"required":true},"responses":{"200":{"description":"OK","content":{"*/*":{"schema":{"$ref":"#/components/schemas/UserResponse"}}}}}}},"/api/subscriptions":{"post":{"tags":["Subscriptions"],"summary":"Subscribe to a plan","description":"Body: {userId, planId}. Optional Idempotency-Key header makes a double-click a no-op. At most one ACTIVE subscription per user.","operationId":"subscribe","parameters":[{"name":"Idempotency-Key","in":"header","description":"Optional idempotency key; repeat calls are a no-op","required":false,"schema":{"type":"string"}}],"requestBody":{"content":{"application/json":{"schema":{"$ref":"#/components/schemas/SubscribeRequest"}}},"required":true},"responses":{"200":{"description":"OK","content":{"*/*":{"schema":{"$ref":"#/components/schemas/SubscriptionResponse"}}}}}}},"/api/subscriptions/{id}/change-plan":{"post":{"tags":["Subscriptions"],"summary":"Upgrade/downgrade plan (ACTIVE only)","description":"Body: {newPlanId}. Recomputes expiry. Optimistic-locked with retry.","operationId":"changePlan","parameters":[{"name":"id","in":"path","required":true,"schema":{"type":"integer","format":"int64"}}],"requestBody":{"content":{"application/json":{"schema":{"$ref":"#/components/schemas/ChangePlanRequest"}}},"required":true},"responses":{"200":{"description":"OK","content":{"*/*":{"schema":{"$ref":"#/components/schemas/SubscriptionResponse"}}}}}}},"/api/subscriptions/{id}/cancel":{"post":{"tags":["Subscriptions"],"summary":"Cancel an active subscription","operationId":"cancel","parameters":[{"name":"id","in":"path","required":true,"schema":{"type":"integer","format":"int64"}}],"responses":{"200":{"description":"OK","content":{"*/*":{"schema":{"$ref":"#/components/schemas/SubscriptionResponse"}}}}}}},"/api/internal/orders":{"post":{"tags":["Internal (demo)"],"summary":"Submit a fake order event","description":"Body: {userId, amount}. Generates an orderId and submits it for processing (Kafka under the 'kafka' profile, in-process otherwise).","operationId":"publish","requestBody":{"content":{"application/json":{"schema":{"$ref":"#/components/schemas/CreateOrderRequest"}}},"required":true},"responses":{"200":{"description":"OK","content":{"*/*":{"schema":{"type":"object","additionalProperties":{"type":"object"}}}}}}}},"/api/users/{id}/membership":{"get":{"tags":["Membership"],"summary":"Current plan + dates + tier + effective benefits for a user","operationId":"membership","parameters":[{"name":"id","in":"path","required":true,"schema":{"type":"integer","format":"int64"}}],"responses":{"200":{"description":"OK","content":{"*/*":{"schema":{"$ref":"#/components/schemas/MembershipView"}}}}}}},"/api/tiers":{"get":{"tags":["Tiers"],"summary":"List tiers with their resolved benefits","operationId":"listTiers","responses":{"200":{"description":"OK","content":{"*/*":{"schema":{"type":"array","items":{"$ref":"#/components/schemas/TierResponse"}}}}}}}},"/api/plans":{"get":{"tags":["Plans"],"summary":"List active plans","operationId":"listActive","responses":{"200":{"description":"OK","content":{"*/*":{"schema":{"type":"array","items":{"$ref":"#/components/schemas/PlanResponse"}}}}}}}}},"components":{"schemas":{"CreateUserRequest":{"required":["cohort","phone"],"type":"object","properties":{"phone":{"type":"string"},"cohort":{"type":"string","enum":["GOOD","MEDIUM","BAD"]}}},"UserResponse":{"type":"object","properties":{"id":{"type":"integer","format":"int64"},"phone":{"type":"string"},"cohort":{"type":"string","enum":["GOOD","MEDIUM","BAD"]},"currentTierId":{"type":"integer","format":"int64"}}},"SubscribeRequest":{"required":["planId","userId"],"type":"object","properties":{"userId":{"type":"integer","format":"int64"},"planId":{"type":"integer","format":"int64"}}},"SubscriptionResponse":{"type":"object","properties":{"id":{"type":"integer","format":"int64"},"userId":{"type":"integer","format":"int64"},"planId":{"type":"integer","format":"int64"},"status":{"type":"string","enum":["ACTIVE","CANCELLED","EXPIRED"]},"startDate":{"type":"string","format":"date"},"expiryDate":{"type":"string","format":"date"},"tierId":{"type":"integer","format":"int64"}}},"ChangePlanRequest":{"required":["newPlanId"],"type":"object","properties":{"newPlanId":{"type":"integer","format":"int64"}}},"CreateOrderRequest":{"required":["amount","userId"],"type":"object","properties":{"userId":{"type":"integer","format":"int64"},"amount":{"type":"number"}}},"BenefitView":{"type":"object","properties":{"type":{"type":"string","enum":["FREE_DELIVERY","PERCENT_DISCOUNT","EARLY_ACCESS","PRIORITY_SUPPORT"]},"config":{"type":"object","additionalProperties":{"type":"object"}}}},"MembershipView":{"type":"object","properties":{"userId":{"type":"integer","format":"int64"},"tierName":{"type":"string"},"hasActiveSubscription":{"type":"boolean"},"planName":{"type":"string"},"startDate":{"type":"string","format":"date"},"expiryDate":{"type":"string","format":"date"},"subscriptionStatus":{"type":"string"},"effectiveBenefits":{"type":"array","items":{"$ref":"#/components/schemas/BenefitView"}}}},"TierResponse":{"type":"object","properties":{"id":{"type":"integer","format":"int64"},"name":{"type":"string"},"rank":{"type":"integer","format":"int32"},"benefits":{"type":"array","items":{"$ref":"#/components/schemas/BenefitView"}}}},"PlanResponse":{"type":"object","properties":{"id":{"type":"integer","format":"int64"},"name":{"type":"string"},"price":{"type":"number"},"durationDays":{"type":"integer","format":"int32"}}}}}};
+
+    window.ui = SwaggerUIBundle({
+      spec: spec,
+      dom_id: "#swagger-ui",
+      deepLinking: true,
+      presets: [SwaggerUIBundle.presets.apis],
+      layout: "BaseLayout",
+    });
+  </script>
+</body>
+</html>

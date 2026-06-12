@@ -1,0 +1,72 @@
+# Default profile — SELF-CONTAINED: runs with ONLY a JDK (no Docker, no Postgres, no Kafka).
+#
+#   ./mvnw spring-boot:run
+#
+# Database is in-memory H2 (PostgreSQL compatibility mode) and order events are processed
+# in-process (no broker). This is the zero-friction "clone and run" path for reviewers.
+#
+# For the production-like stack (Postgres + Kafka via docker-compose) run with the `docker`
+# profile, which also enables the `kafka` profile (see the profile group below):
+#
+#   docker-compose up -d
+#   ./mvnw spring-boot:run -Dspring-boot.run.profiles=docker
+#
+spring:
+  application:
+    name: membership-program
+
+  # Activating `docker` also activates `kafka`, so the Kafka producer/consumer/topic beans
+  # (all @Profile("kafka")) come online only for the production-like run.
+  profiles:
+    group:
+      docker: kafka
+
+  datasource:
+    # In-memory H2; PostgreSQL compatibility mode so JSON columns and SQL behave closely.
+    # DB_CLOSE_DELAY=-1 keeps the data for the lifetime of the JVM (survives connection close).
+    url: jdbc:h2:mem:membership;DB_CLOSE_DELAY=-1;MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE
+    username: sa
+    password: ""
+    driver-class-name: org.h2.Driver
+
+  jpa:
+    hibernate:
+      ddl-auto: update
+    properties:
+      hibernate:
+        format_sql: true
+    open-in-view: false
+    defer-datasource-initialization: true
+
+  sql:
+    init:
+      # H2 cannot express the Postgres partial unique index, so the init script is skipped
+      # here. The one-active-subscription invariant is still enforced by the application-level
+      # pessimistic lock + existence check (the DB partial index is the extra backstop you get
+      # under the `docker`/Postgres profile). See SubscriptionService.
+      mode: never
+
+  # Kafka client beans are not used in this profile (producer/consumer/topic beans are all
+  # @Profile("kafka")). These settings just keep Spring from attempting any broker connection.
+  kafka:
+    listener:
+      auto-startup: false
+    admin:
+      auto-create: false
+      fail-fast: false
+
+app:
+  kafka:
+    orders-topic: membership.orders
+    orders-partitions: 3
+
+# SpringDoc / Swagger UI — every endpoint callable at /swagger-ui.html
+springdoc:
+  swagger-ui:
+    path: /swagger-ui.html
+  api-docs:
+    path: /v3/api-docs
+
+logging:
+  level:
+    com.firstclub.membership: INFO

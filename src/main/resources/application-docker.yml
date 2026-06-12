@@ -1,0 +1,56 @@
+# Production-like profile — Postgres + Kafka, provided by docker-compose.
+#
+#   docker-compose up -d
+#   ./mvnw spring-boot:run -Dspring-boot.run.profiles=docker
+#
+# Activating `docker` also activates `kafka` (profile group in application.yml), which brings
+# the Kafka producer/consumer/topic beans online. This is the stack that exercises the
+# production-shaped concurrency mechanisms: the Postgres partial unique index and Kafka
+# partition-by-userId serial processing.
+spring:
+  datasource:
+    url: jdbc:postgresql://localhost:5544/membership
+    username: membership
+    password: membership
+    driver-class-name: org.postgresql.Driver
+
+  jpa:
+    hibernate:
+      # Hibernate generates the tables. The partial unique index (which JPA cannot express)
+      # is applied by schema-postgres.sql below.
+      ddl-auto: update
+    properties:
+      hibernate:
+        format_sql: true
+    open-in-view: false
+    # Defer datasource init until after Hibernate DDL so the subscription table exists before
+    # schema-postgres.sql adds the partial unique index.
+    defer-datasource-initialization: true
+
+  sql:
+    init:
+      mode: always
+      platform: postgres
+      schema-locations: classpath:schema-postgres.sql
+      continue-on-error: false
+
+  kafka:
+    bootstrap-servers: localhost:9092
+    # Re-enable the consumer + topic admin here: the base application.yml disables them so the
+    # default no-Docker profile never contacts a broker. Under the docker/kafka profile we want
+    # the @KafkaListener to start and the orders topic to be created.
+    listener:
+      auto-startup: true
+    admin:
+      auto-create: true
+      fail-fast: false
+    producer:
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.springframework.kafka.support.serializer.JsonSerializer
+    consumer:
+      group-id: membership-order-consumer
+      auto-offset-reset: earliest
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.springframework.kafka.support.serializer.JsonDeserializer
+      properties:
+        spring.json.trusted.packages: "com.firstclub.membership.messaging"
